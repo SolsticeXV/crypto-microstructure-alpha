@@ -1,10 +1,10 @@
 # Crypto Microstructure Alpha
 
-This project tests whether BTC/USDT top-of-book imbalance and recent trade flow contain predictive information for the next 30-second mid-price direction.
+Tests whether BTC/USDT top-of-book imbalance and recent trade flow predict the direction of the mid-price 30 seconds ahead.
 
-The project is designed as a clean quant research pipeline rather than a one-off notebook. It loads raw CSV data, cleans the book and trade records, engineers microstructure features, builds a forward-looking classification target, evaluates baseline and machine-learning models with chronological splits, and converts probabilities into a simple long/flat backtest with transaction costs.
+The code runs as a research pipeline rather than a single notebook. It loads raw CSV data, cleans the book and trade records, engineers microstructure features, builds a forward-looking classification target, evaluates baseline and machine-learning models on chronological splits, then converts predicted probabilities into a long/flat backtest that charges transaction costs.
 
-The emphasis is research hygiene: no random time-series shuffling, no same-bar execution, no hidden lookahead, no ignored fees, and no claims of profitability without evidence.
+The design puts research hygiene ahead of headline results. Nothing shuffles time-series data. No signal executes on the bar that produced it. Fees, slippage and spread-crossing all get charged before any return is reported.
 
 ## Research Question
 
@@ -72,20 +72,20 @@ buy  = buyer-initiated trade, lifting liquidity at the ask
 sell = seller-initiated trade, hitting liquidity at the bid
 ```
 
-If `side` is missing, the code falls back to a tick-rule approximation. That is useful for incomplete datasets but weaker than exchange-provided aggressor flags.
+Where `side` is missing, the code falls back to a tick-rule approximation. That covers incomplete datasets, at the cost of being noisier than exchange-provided aggressor flags.
 
 ## Methodology
 
 1. Load raw book and trade CSV files.
 2. Parse timestamps as UTC and sort chronologically.
 3. Remove invalid quotes, non-positive prices, crossed markets, and invalid sizes.
-4. Resample book data to a regular grid with limited forward fill to avoid stale quotes.
+4. Resample book data to a regular grid with limited forward fill, so stale quotes do not propagate.
 5. Aggregate trades into rolling time-window features.
 6. Create a 30-second future mid-price direction target.
-7. Split data chronologically into train, validation, and test sets.
+7. Split the data chronologically into train, validation, and test sets.
 8. Train baseline, logistic-regression, and random-forest models.
-9. Select the supervised model using validation ROC-AUC.
-10. Select the trading threshold using validation-set backtest results only.
+9. Select the supervised model on validation ROC-AUC.
+10. Select the trading threshold on validation-set backtest results alone.
 11. Run one final test-set backtest with explicit costs.
 
 ## Feature Set
@@ -112,7 +112,7 @@ Trade-flow features:
 - number of trades
 - average trade size
 
-These features are intentionally tied to market microstructure. The project avoids unrelated technical indicators such as RSI or MACD because they are not the core research hypothesis.
+Every feature ties back to market microstructure. Indicators such as RSI and MACD sit outside the research hypothesis, so the project leaves them out.
 
 ## Models
 
@@ -123,7 +123,7 @@ The pipeline includes:
 - logistic regression with scaling and class balancing
 - random forest as a stronger non-linear model
 
-The model set is deliberately small. The goal is to test whether the signal exists, not to hide weak evidence behind model complexity.
+The model set stays small on purpose. The question is whether the signal exists, and a larger model zoo would obscure that rather than answer it.
 
 ## Backtest Assumptions
 
@@ -143,7 +143,7 @@ Execution assumptions:
 - entries and exits pay an estimated spread-crossing cost
 - open positions are forced flat at the end of the test period
 
-This is still a simplified backtest. It does not model queue position, partial fills, latency, market impact, exchange outages, or changing fee tiers.
+This remains a simplified backtest. It leaves out queue position, partial fills, latency, market impact, exchange outages, and changing fee tiers.
 
 ## Outputs
 
@@ -156,7 +156,7 @@ The pipeline writes:
 - test equity curve to `results/metrics/test_equity_curve.csv`
 - completed trades to `results/metrics/test_trades.csv`
 - EDA and model charts to `results/charts/`
-- manual screenshots for GitHub/project presentation to `results/screenshots/`
+- manual screenshots to `results/screenshots/`
 
 Charts include:
 
@@ -208,7 +208,7 @@ data/raw/book.csv
 data/raw/trades.csv
 ```
 
-The `--to-date` argument is exclusive because that is how Tardis documents `datasets.download(...)`. For example, `2024-01-01` to `2024-01-08` downloads seven days ending on January 7, 2024.
+The `--to-date` argument is exclusive, matching how Tardis documents `datasets.download(...)`. Passing `2024-01-01` to `2024-01-08` downloads seven days ending on 7 January 2024.
 
 Then run:
 
@@ -236,7 +236,7 @@ For a code smoke test without real data:
 python main.py --generate-sample-data
 ```
 
-Synthetic sample data is only for verifying that the pipeline runs. It is not valid evidence of predictive power.
+Synthetic sample data checks that the pipeline runs. It is not evidence of predictive power.
 
 ## Tardis Import Workflow
 
@@ -268,21 +268,21 @@ python download_tardis_data.py --from-date 2024-01-01 --to-date 2024-01-08 --api
 python download_tardis_data.py --from-date 2024-01-01 --to-date 2024-01-08 --api-key YOUR_TARDIS_KEY --keep-downloaded-files
 ```
 
-The script handles the important Tardis-specific normalization step:
+The script handles the Tardis-specific normalisation step:
 
-- Tardis CSV timestamps are stored as UTC microseconds since epoch.
+- Tardis CSV timestamps arrive as UTC microseconds since epoch.
 - `main.py` expects regular timestamp values in `book.csv` and `trades.csv`.
 - `download_tardis_data.py` performs that conversion before saving the files.
 
 ## Key Caveats
 
 - Top-of-book data is not full depth-of-book data.
-- The trade-side convention must be verified for the specific exchange dataset.
-- Tick-rule trade classification is noisy if true aggressor side is unavailable.
+- The trade-side convention needs verifying for each specific exchange dataset.
+- Tick-rule trade classification gets noisy where the true aggressor side is unavailable.
 - The 30-second labels overlap heavily, so observations are not independent.
-- Annualized Sharpe from high-frequency bars can be unstable and should be interpreted carefully.
+- Annualised Sharpe from high-frequency bars is unstable and needs care in interpretation.
 - Transaction costs can destroy weak short-horizon signals.
-- A simple vectorized backtest cannot prove production tradability.
+- A simple vectorised backtest cannot prove production tradability.
 
 ## Possible Next Steps
 
@@ -293,15 +293,3 @@ The script handles the important Tardis-specific normalization step:
 - Include full order-book depth if available.
 - Test maker/taker execution assumptions separately.
 - Add calibration diagnostics for predicted probabilities.
-
-## How To Explain This Project In An Interview
-
-"I built a research pipeline to test whether BTC/USDT top-of-book imbalance and recent trade flow predict the next 30-second mid-price direction. The pipeline cleans raw book and trade CSVs, constructs microstructure features using only current and past data, creates a future-return classification target, and uses chronological train/validation/test splits. I compare naive and rule-based baselines against logistic regression and a random forest, then translate probabilities into a long/flat strategy with fees, slippage, spread-crossing costs, and one-bar signal shifting. The point is not to claim easy profitability, but to test whether any statistically measurable signal survives more realistic trading assumptions."
-
-## Best Lines To Put On A CV For This Project
-
-- Built a Python research pipeline for BTC/USDT microstructure prediction using top-of-book imbalance and trade-flow features.
-- Engineered leakage-safe short-horizon labels and evaluated models with chronological train/validation/test splits.
-- Compared naive, rule-based, logistic-regression, and random-forest models using classification and trading metrics.
-- Implemented a cost-aware long/flat backtest with fees, slippage, spread-crossing assumptions, and shifted execution signals.
-- Produced reproducible metrics, charts, and research artifacts suitable for quant trading interview discussion.
